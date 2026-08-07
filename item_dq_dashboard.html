@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Item Data Quality & Governance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#fcfcfb;color:#0b0b0b;padding:32px;max-width:1000px;margin:0 auto;}
+  h1{font-size:23px;font-weight:600;margin:0;}
+  .sub{color:#898781;font-size:13px;margin:4px 0 22px;}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:26px;}
+  .kpi{background:#f1efe8;border-radius:10px;padding:15px;}
+  .kpi .l{font-size:12px;color:#898781;text-transform:uppercase;letter-spacing:.04em;}
+  .kpi .v{font-size:23px;font-weight:600;margin-top:3px;}
+  .kpi.bad{background:#faece7;} .kpi.bad .v{color:#993c1d;}
+  .kpi.good{background:#e1f5ee;} .kpi.good .v{color:#0f6e56;}
+  h2{font-size:15px;font-weight:600;margin:26px 0 8px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .chartbox{position:relative;height:260px;background:#fff;border:1px solid #e1e0d9;border-radius:10px;padding:16px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid #e1e0d9;border-radius:10px;overflow:hidden;}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid #eee;}
+  th{color:#898781;font-size:11px;text-transform:uppercase;letter-spacing:.04em;background:#faf9f6;}
+  td.num,th.num{text-align:right;}
+  .flag{color:#a32d2d;font-weight:600;}
+  .ok{color:#3c7a4b;font-weight:600;}
+  .callout{background:#fff;border-left:4px solid #b23a34;border-radius:0;padding:14px 18px;margin:18px 0;font-size:13.5px;line-height:1.65;}
+  .callout b{color:#b23a34;}
+  .note{font-size:12px;color:#898781;margin-top:22px;line-height:1.6;}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<h1>Item Data Quality &amp; Governance Dashboard</h1>
+<div class="sub">12,000-item retail product catalog · 14 governed rules · 15,169 violations · source: <code>item_dq</code> (BigQuery)</div>
+
+<div class="kpis">
+  <div class="kpi bad"><div class="l">Items with defects</div><div class="v">74.7%</div></div>
+  <div class="kpi bad"><div class="l">Critical items</div><div class="v">2,822</div></div>
+  <div class="kpi good"><div class="l">Clean items</div><div class="v">3,032</div></div>
+  <div class="kpi bad"><div class="l">High-traffic critical</div><div class="v">335</div></div>
+  <div class="kpi"><div class="l">Governed rules</div><div class="v">14</div></div>
+</div>
+
+<div class="callout">
+  <b>Root cause:</b> defects are not evenly distributed. <b>Legacy Migration</b> (1.52 violations/item) and <b>Bulk Upload</b> (1.46) generate ~46% more defects than Vendor Portal or Internal Setup (1.04 each) — and Legacy Migration produces <b>2.4× the critical violations</b> of Internal Setup. Category and vendor are flat, so intake channel is the driver.
+</div>
+
+<div class="grid2">
+  <div>
+    <h2>DQ score by dimension (100 = all checks pass)</h2>
+    <div class="chartbox"><canvas id="dimChart"></canvas></div>
+  </div>
+  <div>
+    <h2>Catalog health distribution</h2>
+    <div class="chartbox"><canvas id="healthChart"></canvas></div>
+  </div>
+</div>
+
+<h2>Root cause — violations per item by intake channel</h2>
+<div class="chartbox" style="height:200px;"><canvas id="sourceChart"></canvas></div>
+
+<h2>Failure modes differ by channel</h2>
+<div class="chartbox" style="height:280px;"><canvas id="modeChart"></canvas></div>
+
+<h2>Rule performance — which rules fire most</h2>
+<table>
+  <thead><tr><th>Rule</th><th>Dimension</th><th>Severity</th><th class="num">Violations</th><th class="num">% of catalog</th></tr></thead>
+  <tbody>
+    <tr><td>DQ-008 Multiple images present</td><td>Relevancy</td><td>Low</td><td class="num">2,144</td><td class="num flag">17.9%</td></tr>
+    <tr><td>DQ-004 Brand format standardized</td><td>Accuracy</td><td>Medium</td><td class="num">1,674</td><td class="num">13.9%</td></tr>
+    <tr><td>DQ-012 Dimensions present</td><td>Completeness</td><td>High</td><td class="num">1,501</td><td class="num">12.5%</td></tr>
+    <tr><td>DQ-014 Record maintained &lt;365d</td><td>Timeliness</td><td>Medium</td><td class="num">1,436</td><td class="num">12.0%</td></tr>
+    <tr><td>DQ-011 Weight present</td><td>Completeness</td><td>High</td><td class="num">1,295</td><td class="num">10.8%</td></tr>
+    <tr><td>DQ-007 At least one image</td><td>Completeness</td><td class="flag">Critical</td><td class="num">997</td><td class="num">8.3%</td></tr>
+    <tr><td>DQ-010 UPC format valid</td><td>Accuracy</td><td class="flag">Critical</td><td class="num">672</td><td class="num">5.6%</td></tr>
+    <tr><td>DQ-009 UPC present</td><td>Completeness</td><td class="flag">Critical</td><td class="num">615</td><td class="num">5.1%</td></tr>
+    <tr><td>DQ-001 Title present</td><td>Completeness</td><td class="flag">Critical</td><td class="num">571</td><td class="num">4.8%</td></tr>
+    <tr><td>DQ-013 Retail price valid</td><td>Accuracy</td><td class="flag">Critical</td><td class="num">221</td><td class="num">1.8%</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+<b>Recommendations:</b> (1) Add required-field validation at intake for Legacy Migration and Bulk Upload — prevention beats remediation. (2) Work the prioritized queue starting with the 335 high-traffic Critical items. (3) Target failure modes separately: a title/description/UPC backfill for migrated items; an image + shipping-attribute requirement for bulk uploads. (4) Retune DQ-008 — a Low-severity rule firing on 17.9% of the catalog is noise unless multiple images demonstrably drive conversion.
+<br><br>
+<b>Negative findings (hypotheses ruled out):</b> defect rates are flat across all 8 categories (75.1–75.6%) and across all 8 vendors (1.21–1.37 violations/item). Neither is a driver.
+<br><br>
+<b>Data note:</b> catalog is simulated, generated deterministically in SQL (FARM_FINGERPRINT) — real retail item data isn't public. The rule framework, scoring, and analysis run unchanged on real data.
+</div>
+
+<script>
+const muted='#898781', grid='rgba(137,135,129,0.18)';
+new Chart(document.getElementById('dimChart'),{type:'bar',
+  data:{labels:['Relevancy','Timeliness','Completeness','Accuracy'],datasets:[{data:[87.2,88.0,92.2,92.9],backgroundColor:['#d85a30','#eda100','#2a78d6','#1baf7a']}]},
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x+' / 100'}}},scales:{x:{min:80,max:100,ticks:{color:muted},grid:{color:grid}},y:{ticks:{color:muted},grid:{display:false}}}}});
+
+new Chart(document.getElementById('healthChart'),{type:'doughnut',
+  data:{labels:['Minor Issues (5,523)','Clean (3,032)','Critical (2,822)','At Risk (623)'],datasets:[{data:[5523,3032,2822,623],backgroundColor:['#eda100','#1baf7a','#d85a30','#e34948']}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:11},color:muted}}}}});
+
+new Chart(document.getElementById('sourceChart'),{type:'bar',
+  data:{labels:['Legacy Migration','Bulk Upload','Vendor Portal','Internal Setup'],datasets:[{data:[1.52,1.46,1.04,1.04],backgroundColor:['#d85a30','#d85a30','#b4b2a9','#b4b2a9']}]},
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x+' violations per item'}}},scales:{x:{ticks:{color:muted},grid:{color:grid},title:{display:true,text:'violations per item'}},y:{ticks:{color:muted},grid:{display:false}}}}});
+
+new Chart(document.getElementById('modeChart'),{type:'bar',
+  data:{labels:['Title','Description','UPC','Images','Shipping attrs'],
+    datasets:[
+      {label:'Legacy Migration',data:[765,959,679,678,512],backgroundColor:'#d85a30'},
+      {label:'Bulk Upload',data:[327,526,221,1164,1251],backgroundColor:'#eda100'},
+      {label:'Vendor Portal',data:[352,489,200,650,495],backgroundColor:'#2a78d6'},
+      {label:'Internal Setup',data:[319,512,187,649,538],backgroundColor:'#b4b2a9'}
+    ]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:11},color:muted}}},scales:{x:{ticks:{color:muted},grid:{display:false}},y:{ticks:{color:muted},grid:{color:grid},title:{display:true,text:'violations'}}}}});
+</script>
+</body>
+</html>
